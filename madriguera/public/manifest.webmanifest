@@ -1,0 +1,11 @@
+{
+  "name": "Madriguera Goblin",
+  "short_name": "Madriguera",
+  "description": "Herramientas goblin para organizarte con TDAH: un paso cada vez.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0c100b",
+  "theme_color": "#0c100b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

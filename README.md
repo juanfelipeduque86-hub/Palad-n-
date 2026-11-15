@@ -53,3 +53,11 @@ src/
   types/           modelos de dominio
   data/            tareas mock y categorías
 ```
+
+---
+
+## Madriguera Goblin
+
+En `madriguera/` hay una segunda app, más completa: herramientas para organizarse con TDAH con
+temática goblin. Recoge la idea central de Paladin (una sola tarea a la vez, sin penalizar) y le
+añade crear y trocear tareas. Ver [`madriguera/README.md`](madriguera/README.md).
