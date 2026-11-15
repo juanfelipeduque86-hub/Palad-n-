@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Madriguera Goblin — Herramientas para mentes caóticas</title>
+    <!-- Tailwind CSS (CDN: cómodo para un solo archivo; para producción conviene compilarlo) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        if (window.tailwind) tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bgbase: '#0c100b',
+                        bgsurface: '#141b12',
+                        bgelevated: '#1c2619',
+                        bordersubtle: '#2a3825',
+                        primary: '#65a30d',
+                        primaryhover: '#4d7c0f',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        goblin: ['"Grenze Gotisch"', 'Inter', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Grenze+Gotisch:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0c100b; }
+        ::-webkit-scrollbar-thumb { background: #2a3825; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #65a30d; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .wiggle:hover svg { animation: wiggle 0.5s ease-in-out; }
+        @keyframes wiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+        /* Pestaña activa: el estilo depende de aria-selected, no de clases cambiadas a mano */
+        .nav-btn { background: #1c2619; color: #9ca3af; border: 1px solid #2a3825; }
+        .nav-btn:hover { color: #fff; }
+        .nav-btn[aria-selected="true"] { background: #65a30d; color: #0c100b; border-color: #65a30d; box-shadow: 0 4px 14px -2px rgb(101 163 13 / 0.35); }
+        @media (prefers-reduced-motion: reduce) { .fade-in, .wiggle:hover svg { animation: none; } }
+    </style>
+</head>
+<body class="bg-bgbase text-gray-100 min-h-screen flex flex-col antialiased selection:bg-lime-600 selection:text-white">
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite" role="status"></div>
+
+    <!-- Header -->
+    <header class="bg-bgsurface/90 backdrop-blur-md border-b border-bordersubtle sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3 wiggle">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-lime-700 to-emerald-500 flex items-center justify-center shadow-lg shadow-lime-500/20">
+                    <!-- Cabeza de goblin -->
+                    <svg viewBox="0 0 40 40" class="w-7 h-7" aria-hidden="true">
+                        <path d="M3 13 L13 17 L13 22 Z" fill="#d9f99d"/>
+                        <path d="M37 13 L27 17 L27 22 Z" fill="#d9f99d"/>
+                        <ellipse cx="20" cy="21" rx="9" ry="10" fill="#d9f99d"/>
+                        <ellipse cx="16.5" cy="19" rx="2" ry="2.4" fill="#facc15"/>
+                        <ellipse cx="23.5" cy="19" rx="2" ry="2.4" fill="#facc15"/>
+                        <circle cx="16.5" cy="19.3" r="1" fill="#1a2e05"/>
+                        <circle cx="23.5" cy="19.3" r="1" fill="#1a2e05"/>
+                        <path d="M15 26 Q20 29 25 26" stroke="#1a2e05" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+                        <path d="M17 26.6 L17.8 28.4 L18.6 26.9 Z M21.4 26.9 L22.2 28.4 L23 26.6 Z" fill="#fff"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight text-white flex items-center gap-2">
+                        <span class="font-goblin text-2xl leading-none">Madriguera Goblin</span>
+                        <span class="hidden sm:inline text-[11px] font-medium px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-400 border border-lime-500/25">Astucia &amp; Botín</span>
+                    </h1>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20" title="Tareas completadas en total">
+                    <i class="fa-solid fa-coins" aria-hidden="true"></i> <span id="loot-count">0</span> monedas de botín
+                </span>
+                <button id="btn-settings" type="button" aria-label="Configurar la piedra mágica (API key)" class="text-xs font-medium px-3 py-2 rounded-xl bg-bgelevated hover:bg-lime-900/40 text-gray-300 border border-bordersubtle transition flex items-center gap-2">
+                    <i class="fa-solid fa-gem text-lime-400" aria-hidden="true"></i>
+                    <span class="hidden sm:inline" id="api-status-label">Sin piedra mágica</span>
+                </button>
+            </div>
+        </div>
+
+        <nav class="max-w-5xl mx-auto px-4 pb-3 pt-1" aria-label="Herramientas">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar" role="tablist">
+                <button type="button" role="tab" data-tab="shredder" aria-controls="view-shredder" aria-selected="true" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-hammer" aria-hidden="true"></i> El Desmenuzador
+                </button>
+                <button type="button" role="tab" data-tab="scribe" aria-controls="view-scribe" aria-selected="false" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-scroll" aria-hidden="true"></i> El Escriba
+                </button>
+                <button type="button" role="tab" data-tab="sniffer" aria-controls="view-sniffer" aria-selected="false" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i> El Olfateador
+                </button>
+                <button type="button" role="tab" data-tab="hourglass" aria-controls="view-hourglass" aria-selected="false" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Reloj de Arena
+                </button>
+                <button type="button" role="tab" data-tab="loot" aria-controls="view-loot" aria-selected="false" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> El Saco de Botín
+                </button>
+                <button type="button" role="tab" data-tab="cauldron" aria-controls="view-cauldron" aria-selected="false" class="nav-btn px-3.5 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-mortar-pestle" aria-hidden="true"></i> El Caldero
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- 1. EL DESMENUZADOR (antes Magic ToDo) -->
+        <section id="view-shredder" role="tabpanel" class="tool-view fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-hammer text-lime-500" aria-hidden="true"></i> El Desmenuzador
+                        </h2>
+                        <p class="text-sm text-gray-400">Lanza aquí esa tarea monstruosa. El goblin la machaca a martillazos hasta dejarla en trocitos de 5 minutos.</p>
+                    </div>
+                    <div class="bg-bgbase border border-bordersubtle rounded-xl px-3.5 py-2 flex items-center gap-3 self-start sm:self-auto">
+                        <label for="global-spiciness" class="text-xs font-medium text-gray-400 flex items-center gap-1" title="Cuántos trozos: más picante = trozos más pequeños">
+                            <i class="fa-solid fa-pepper-hot text-red-500" aria-hidden="true"></i> Picante goblin:
+                        </label>
+                        <input type="range" id="global-spiciness" min="1" max="5" value="3" aria-valuetext="nivel 3 de 5" class="w-20 accent-lime-500 cursor-pointer h-1.5 bg-gray-700 rounded-lg">
+                        <span id="spiciness-value" class="text-xs font-bold text-lime-400 w-4 text-center" aria-hidden="true">3</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="new-todo-input" aria-label="Nueva tarea" class="flex-1 bg-bgbase border border-bordersubtle rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-lime-500 transition text-sm" placeholder="Ej: Limpiar la cueva entera, estudiar para el parcial, ordenar mis monedas...">
+                    <div class="flex gap-2">
+                        <button type="button" id="btn-add" class="flex-1 sm:flex-none px-4 py-3 rounded-xl bg-bgelevated hover:bg-lime-900/40 text-gray-200 border border-bordersubtle font-medium text-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Guardar en el saco
+                        </button>
+                        <button type="button" id="btn-add-split" class="flex-1 sm:flex-none px-5 py-3 rounded-xl bg-lime-600 hover:bg-lime-500 text-bgbase font-semibold text-sm transition shadow-lg shadow-lime-600/20 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-hammer" aria-hidden="true"></i> Guardar y machacar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Fechorías pendientes (<span id="active-tasks-count">0</span>)</h3>
+                    <button type="button" id="btn-clear-done" class="text-xs text-gray-500 hover:text-red-400 transition flex items-center gap-1">
+                        <i class="fa-solid fa-broom" aria-hidden="true"></i> Barrer completadas
+                    </button>
+                </div>
+                <ul id="todo-list" class="space-y-3"></ul>
+                <div id="todo-empty" class="bg-bgsurface/50 border border-dashed border-bordersubtle rounded-2xl p-10 text-center space-y-2 hidden">
+                    <div class="w-12 h-12 rounded-2xl bg-lime-500/10 text-lime-400 flex items-center justify-center mx-auto text-xl mb-3">
+                        <i class="fa-solid fa-dungeon" aria-hidden="true"></i>
+                    </div>
+                    <h4 class="text-base font-semibold text-gray-200">La madriguera está despejada</h4>
+                    <p class="text-sm text-gray-500 max-w-md mx-auto">Escribe arriba eso que llevas días esquivando. El goblin lo hará trocitos que hasta un trasgo dormido podría terminar.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. EL ESCRIBA (antes Formalizador) -->
+        <section id="view-scribe" role="tabpanel" class="tool-view hidden fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-scroll text-amber-400" aria-hidden="true"></i> El Escriba Goblin
+                    </h2>
+                    <p class="text-sm text-gray-400 mt-1">Escupe tus ideas tal cual salen de tu cabeza. El escriba las pasa a pergamino con el tono que necesites.</p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label for="scribe-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Tu garabato original</label>
+                        <textarea id="scribe-input" rows="4" class="w-full bg-bgbase border border-bordersubtle rounded-xl p-3.5 text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 transition text-sm" placeholder="Ej: Oye no voy a poder llegar hoy porque estoy reventado y tengo mil cosas, mejor lo vemos mañana..."></textarea>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <div class="sm:col-span-7">
+                            <label for="scribe-tone" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">¿Cómo quieres que suene?</label>
+                            <select id="scribe-tone" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-3.5 py-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                <option value="Profesional y ejecutivo">Como un mercader serio</option>
+                                <option value="Amable, cordial y empático">Amable y cortés</option>
+                                <option value="Directo, breve y al grano">Directo, sin rodeos</option>
+                                <option value="Menos emocional, objetivo y neutral">Sin drama (objetivo)</option>
+                                <option value="Lista estructurada en viñetas">En viñetas claras</option>
+                                <option value="Sencillo, fácil de leer y digerir">Fácil de leer</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-5">
+                            <button type="button" id="btn-scribe" class="w-full bg-amber-600 hover:bg-amber-500 text-bgbase font-semibold py-3 px-4 rounded-xl transition shadow-lg shadow-amber-600/20 text-sm flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> Pasar a pergamino
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="scribe-output-box" class="hidden pt-4 border-t border-bordersubtle space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Pergamino terminado</span>
+                        <button type="button" data-copy="scribe-output" class="text-xs px-3 py-1.5 rounded-lg bg-bgelevated hover:bg-lime-900/40 text-gray-200 border border-bordersubtle transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Copiar
+                        </button>
+                    </div>
+                    <div id="scribe-output" class="bg-bgbase border border-bordersubtle rounded-xl p-4 text-sm text-gray-100 leading-relaxed whitespace-pre-line select-text"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. EL OLFATEADOR (antes El Juez) -->
+        <section id="view-sniffer" role="tabpanel" class="tool-view hidden fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-eye text-rose-400" aria-hidden="true"></i> El Olfateador
+                    </h2>
+                    <p class="text-sm text-gray-400 mt-1">¿Huele a enfado ese mensaje? ¿El tuyo suena demasiado seco? El goblin olfatea el texto y te dice qué esconde.</p>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label for="sniffer-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Mensaje a olfatear</label>
+                        <textarea id="sniffer-input" rows="4" class="w-full bg-bgbase border border-bordersubtle rounded-xl p-3.5 text-white placeholder-gray-500 focus:outline-none focus:border-rose-500 transition text-sm" placeholder="Ej: 'Ok. Hazlo como quieras entonces.' o 'Quedo atento a tus comentarios según lo acordado.'"></textarea>
+                    </div>
+                    <button type="button" id="btn-sniffer" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Olfatear tono
+                    </button>
+                </div>
+                <div id="sniffer-output-box" class="hidden pt-4 border-t border-bordersubtle space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="bg-bgbase border border-bordersubtle rounded-xl p-4">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 block mb-1">Huele a…</span>
+                            <div id="sniffer-tone" class="text-base font-bold text-rose-400"></div>
+                        </div>
+                        <div class="md:col-span-2 bg-bgbase border border-bordersubtle rounded-xl p-4">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 block mb-1">Lo que esconde entre líneas</span>
+                            <p id="sniffer-subtext" class="text-sm text-gray-200 leading-relaxed"></p>
+                        </div>
+                    </div>
+                    <div class="bg-lime-500/10 border border-lime-500/25 rounded-xl p-4 space-y-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-lime-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-lightbulb" aria-hidden="true"></i> Consejo del goblin
+                        </span>
+                        <p id="sniffer-advice" class="text-sm text-gray-200 leading-relaxed"></p>
+                    </div>
+                    <p class="text-[11px] text-gray-500"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Es la intuición de una IA, no un hecho. Si dudas, pregunta a la persona directamente.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. RELOJ DE ARENA (antes Estimador) -->
+        <section id="view-hourglass" role="tabpanel" class="tool-view hidden fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-hourglass-half text-yellow-400" aria-hidden="true"></i> El Reloj de Arena
+                    </h2>
+                    <p class="text-sm text-gray-400 mt-1">Los goblins no saben medir el tiempo… y tú tampoco. Descubre cuánto tarda de verdad algo, con preparación, transiciones y pausas.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-7">
+                        <label for="hourglass-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Actividad</label>
+                        <input type="text" id="hourglass-input" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-yellow-500 transition text-sm" placeholder="Ej: Lavar la loza acumulada, ir al mercado, preparar una presentación...">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="hourglass-guess" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Tu cálculo (min)</label>
+                        <input type="number" id="hourglass-guess" min="1" inputmode="numeric" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-3 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-yellow-500 transition text-sm" placeholder="20">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <button type="button" id="btn-hourglass" class="w-full px-5 py-3 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-bgbase font-semibold text-sm transition shadow-lg shadow-yellow-500/20 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-hourglass-start" aria-hidden="true"></i> Girar el reloj
+                        </button>
+                    </div>
+                </div>
+                <div id="hourglass-output-box" class="hidden pt-4 border-t border-bordersubtle space-y-3">
+                    <div class="flex flex-wrap items-baseline gap-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-yellow-400">Tiempo real estimado</span>
+                        <span id="hourglass-total" class="font-goblin text-4xl text-white"></span>
+                    </div>
+                    <ul id="hourglass-breakdown" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></ul>
+                    <p id="hourglass-note" class="text-sm text-gray-400"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. EL SACO DE BOTÍN (antes Compilador) -->
+        <section id="view-loot" role="tabpanel" class="tool-view hidden fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-sack-dollar text-violet-400" aria-hidden="true"></i> El Saco de Botín
+                    </h2>
+                    <p class="text-sm text-gray-400 mt-1">Vacía tu cabeza aquí, sin orden ni concierto. El goblin rebusca en el saco y saca una lista de tareas limpia.</p>
+                </div>
+                <div>
+                    <label for="loot-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Todo lo que te ronda la cabeza</label>
+                    <textarea id="loot-input" rows="6" class="w-full bg-bgbase border border-bordersubtle rounded-xl p-3.5 text-white placeholder-gray-500 focus:outline-none focus:border-violet-500 transition text-sm" placeholder="Ej: tengo que llamar al dentista y también pagar la luz, ah y el regalo de mamá, y no sé, revisar el correo del trabajo..."></textarea>
+                </div>
+                <button type="button" id="btn-loot" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition shadow-lg shadow-violet-600/20 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-hand-sparkles" aria-hidden="true"></i> Rebuscar en el saco
+                </button>
+                <div id="loot-output-box" class="hidden pt-4 border-t border-bordersubtle space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-violet-400">Botín encontrado</span>
+                        <button type="button" id="btn-loot-send" class="text-xs px-3 py-1.5 rounded-lg bg-lime-600 hover:bg-lime-500 text-bgbase font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-hammer" aria-hidden="true"></i> Mandar al Desmenuzador
+                        </button>
+                    </div>
+                    <div id="loot-output" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. EL CALDERO (antes El Chef) -->
+        <section id="view-cauldron" role="tabpanel" class="tool-view hidden fade-in space-y-6">
+            <div class="bg-bgsurface border border-bordersubtle rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-mortar-pestle text-emerald-400" aria-hidden="true"></i> El Caldero
+                    </h2>
+                    <p class="text-sm text-gray-400 mt-1">Dime qué tienes en la despensa y cuánta energía te queda. El goblin cocinero te propone algo sin complicaciones.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-7">
+                        <label for="cauldron-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Ingredientes que tienes</label>
+                        <input type="text" id="cauldron-input" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500 transition text-sm" placeholder="Ej: huevos, arroz, media cebolla, queso...">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="cauldron-energy" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Energía</label>
+                        <select id="cauldron-energy" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-3 py-3 text-white text-sm focus:outline-none focus:border-emerald-500">
+                            <option value="muy poca energía, máximo 10 minutos y casi sin fregar">Zombi</option>
+                            <option value="energía normal, unos 20-30 minutos" selected>Normal</option>
+                            <option value="con ganas de cocinar algo más elaborado">A tope</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <button type="button" id="btn-cauldron" class="w-full px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-fire-burner" aria-hidden="true"></i> Remover el caldero
+                        </button>
+                    </div>
+                </div>
+                <div id="cauldron-output-box" class="hidden pt-4 border-t border-bordersubtle space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Del caldero sale…</span>
+                        <button type="button" data-copy="cauldron-output" class="text-xs px-3 py-1.5 rounded-lg bg-bgelevated hover:bg-lime-900/40 text-gray-200 border border-bordersubtle transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Copiar
+                        </button>
+                    </div>
+                    <div id="cauldron-output" class="bg-bgbase border border-bordersubtle rounded-xl p-4 text-sm text-gray-100 leading-relaxed whitespace-pre-line select-text"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="max-w-5xl w-full mx-auto px-4 pb-6 text-[11px] text-gray-600 text-center">
+        Hecho por goblins, para cerebros que van a su bola. Tus datos se quedan en este navegador.
+    </footer>
+
+    <!-- Ajustes: piedra mágica -->
+    <dialog id="settings-dialog" aria-labelledby="settings-title" class="bg-bgsurface text-gray-100 border border-bordersubtle rounded-2xl p-0 w-[min(92vw,440px)] backdrop:bg-black/70">
+        <form method="dialog" class="p-6 space-y-4">
+            <h2 id="settings-title" class="text-lg font-bold flex items-center gap-2"><i class="fa-solid fa-gem text-lime-400" aria-hidden="true"></i> La piedra mágica</h2>
+            <p class="text-sm text-gray-400">Con una API key de Anthropic, los goblins usan IA de verdad. Sin ella, el Desmenuzador, el Reloj de Arena y el Saco de Botín funcionan con trucos básicos; el Escriba, el Olfateador y el Caldero necesitan la piedra.</p>
+            <div>
+                <label for="api-key-input" class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">API key</label>
+                <input type="password" id="api-key-input" autocomplete="off" spellcheck="false" class="w-full bg-bgbase border border-bordersubtle rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-lime-500" placeholder="sk-ant-...">
+            </div>
+            <p class="text-[11px] text-amber-400/90 leading-relaxed"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> La clave se guarda solo en este navegador y se envía directamente a api.anthropic.com. Úsala en tu dispositivo personal; no compartas esta página con tu clave puesta.</p>
+            <div class="flex gap-2 justify-end">
+                <button type="button" id="btn-key-clear" class="px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-red-400">Borrar</button>
+                <button value="cancel" class="px-4 py-2.5 rounded-xl text-sm bg-bgelevated border border-bordersubtle">Cerrar</button>
+                <button type="button" id="btn-key-save" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-lime-600 hover:bg-lime-500 text-bgbase">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script type="module">
+        // ---------------------------------------------------------------
+        // Utilidades
+        // ---------------------------------------------------------------
+        const $ = (id) => document.getElementById(id);
+        const store = {
+            get(key, fallback) {
+                try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
+                catch { return fallback; }
+            },
+            set(key, value) {
+                try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento: sigue en memoria */ }
+            },
+            remove(key) { try { localStorage.removeItem(key); } catch { /* noop */ } },
+        };
+        const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+
+        /** Crea un elemento con texto seguro (nunca innerHTML con datos del usuario o de la IA). */
+        function el(tag, className = '', text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+        function icon(cls) { const i = el('i', cls); i.setAttribute('aria-hidden', 'true'); return i; }
+
+        function toast(message, kind = 'ok') {
+            const colors = {
+                ok: 'border-lime-500/40 text-lime-300',
+                warn: 'border-amber-500/40 text-amber-300',
+                error: 'border-rose-500/40 text-rose-300',
+            };
+            const t = el('div', `fade-in pointer-events-auto bg-bgelevated border ${colors[kind]} rounded-xl px-4 py-2.5 text-sm shadow-xl max-w-xs`, message);
+            $('toast-container').appendChild(t);
+            setTimeout(() => t.remove(), 3500);
+        }
+
+        /** Enter envía, salvo mientras el teclado está componiendo (acentos, IME de móvil). */
+        function onEnter(input, fn) {
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fn(); }
+            });
+        }
+
+        async function withBusy(button, fn) {
+            if (button.disabled) return;
+            const original = [...button.childNodes].map((n) => n.cloneNode(true));
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.replaceChildren(icon('fa-solid fa-spinner fa-spin'), document.createTextNode(' Los goblins trabajan...'));
+            try { await fn(); }
+            catch (err) {
+                toast(err?.userMessage ?? 'Un goblin tropezó. Inténtalo otra vez.', 'error');
+                if (!(err instanceof GoblinError)) console.error(err);
+            }
+            finally {
+                button.disabled = false;
+                button.removeAttribute('aria-busy');
+                button.replaceChildren(...original);
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // IA (Claude) — opcional
+        // ---------------------------------------------------------------
+        const MODEL = 'claude-opus-5-5';
+        const KEY_STORAGE = 'madriguera:apiKey';
+        let apiKey = store.get(KEY_STORAGE, '');
+        let clientPromise = null;
+
+        const SYSTEM = 'Eres un goblin sabio y amable que ayuda a personas con TDAH a organizarse. ' +
+            'Respondes siempre en español, con frases cortas y claras, un toque de humor goblin ligero ' +
+            'y sin juzgar nunca. No uses jerga técnica.';
+
+        function hasAI() { return Boolean(apiKey); }
+
+        async function getClient() {
+            if (!clientPromise) {
+                clientPromise = import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.1.0/+esm')
+                    .then(({ default: Anthropic }) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true }))
+                    .catch((err) => { clientPromise = null; throw err; });
+            }
+            return clientPromise;
+        }
+
+        class GoblinError extends Error {
+            constructor(userMessage) { super(userMessage); this.userMessage = userMessage; }
+        }
+
+        /** Pide a Claude un JSON que cumpla `schema`. */
+        async function askJSON(prompt, schema) {
+            if (!hasAI()) throw new GoblinError('Esta herramienta necesita la piedra mágica (API key). Ábrela con el botón de la gema.');
+            let client;
+            try { client = await getClient(); }
+            catch { throw new GoblinError('No se pudo cargar la magia (sin conexión con el CDN).'); }
+
+            let response;
+            try {
+                response = await client.beta.messages.create({
+                    model: MODEL,
+                    max_tokens: 4000,
+                    betas: ['server-side-fallback-2026-07-01'],
+                    fallbacks: 'default',
+                    output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+                    system: SYSTEM,
+                    messages: [{ role: 'user', content: prompt }],
+                });
+            } catch (err) {
+                const Anthropic = (await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.1.0/+esm')).default;
+                if (err instanceof Anthropic.AuthenticationError) throw new GoblinError('La piedra mágica no funciona: revisa tu API key.');
+                if (err instanceof Anthropic.RateLimitError) throw new GoblinError('Demasiados goblins a la vez. Espera un momento.');
+                if (err instanceof Anthropic.APIConnectionError) throw new GoblinError('Sin conexión con la cueva de la IA.');
+                if (err instanceof Anthropic.APIError) throw new GoblinError(`La IA respondió con un error (${err.status}).`);
+                throw err;
+            }
+            if (response.stop_reason === 'refusal') throw new GoblinError('El goblin prefiere no responder a eso.');
+            if (response.stop_reason === 'max_tokens') throw new GoblinError('La respuesta salió demasiado larga. Prueba con algo más corto.');
+            const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+            try { return JSON.parse(text); }
+            catch { throw new GoblinError('El goblin respondió en idioma goblin. Inténtalo otra vez.'); }
+        }
+
+        const strArray = { type: 'array', items: { type: 'string' } };
+        const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+
+        // ---------------------------------------------------------------
+        // Ajustes
+        // ---------------------------------------------------------------
+        function refreshKeyLabel() {
+            $('api-status-label').textContent = hasAI() ? 'Piedra mágica activa' : 'Sin piedra mágica';
+        }
+        $('btn-settings').addEventListener('click', () => { $('api-key-input').value = apiKey; $('settings-dialog').showModal(); });
+        $('btn-key-save').addEventListener('click', () => {
+            apiKey = $('api-key-input').value.trim();
+            clientPromise = null;
+            if (apiKey) store.set(KEY_STORAGE, apiKey); else store.remove(KEY_STORAGE);
+            refreshKeyLabel();
+            $('settings-dialog').close();
+            toast(apiKey ? 'Piedra mágica guardada. ¡Los goblins despiertan!' : 'Piedra retirada.');
+        });
+        $('btn-key-clear').addEventListener('click', () => { $('api-key-input').value = ''; });
+        refreshKeyLabel();
+
+        // ---------------------------------------------------------------
+        // Pestañas
+        // ---------------------------------------------------------------
+        const TABS = [...document.querySelectorAll('[role="tab"]')];
+        function switchTab(name, { focus = false } = {}) {
+            for (const tab of TABS) {
+                const active = tab.dataset.tab === name;
+                tab.setAttribute('aria-selected', String(active));
+                tab.tabIndex = active ? 0 : -1;
+                $(`view-${tab.dataset.tab}`).classList.toggle('hidden', !active);
+                if (active && focus) tab.focus();
+            }
+            store.set('madriguera:tab', name);
+        }
+        for (const tab of TABS) tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+        document.querySelector('[role="tablist"]').addEventListener('keydown', (e) => {
+            const i = TABS.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+            if (e.key === 'ArrowRight') switchTab(TABS[(i + 1) % TABS.length].dataset.tab, { focus: true });
+            if (e.key === 'ArrowLeft') switchTab(TABS[(i - 1 + TABS.length) % TABS.length].dataset.tab, { focus: true });
+        });
+        const savedTab = store.get('madriguera:tab', 'shredder');
+        switchTab(TABS.some((t) => t.dataset.tab === savedTab) ? savedTab : 'shredder');
+
+        // Copiar
+        document.addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-copy]');
+            if (!btn) return;
+            try { await navigator.clipboard.writeText($(btn.dataset.copy).textContent); toast('Copiado al bolsillo.'); }
+            catch { toast('No pude copiar. Selecciona el texto a mano.', 'warn'); }
+        });
+
+        // ---------------------------------------------------------------
+        // 1. El Desmenuzador
+        // ---------------------------------------------------------------
+        /** @typedef {{id:string, text:string, done:boolean, open:boolean, steps:Task[]}} Task */
+        const TODO_KEY = 'madriguera:todos:v1';
+        /** @type {Task[]} */
+        let todos = sanitizeTodos(store.get(TODO_KEY, []));
+        let lootCount = Number(store.get('madriguera:loot', 0)) || 0;
+
+        function sanitizeTodos(list) {
+            if (!Array.isArray(list)) return [];
+            return list.filter((t) => t && typeof t.text === 'string').map((t) => ({
+                id: typeof t.id === 'string' ? t.id : uid(),
+                text: t.text,
+                done: Boolean(t.done),
+                open: t.open !== false,
+                steps: sanitizeTodos(t.steps),
+            }));
+        }
+        const newTask = (text) => ({ id: uid(), text, done: false, open: true, steps: [] });
+        function save() { store.set(TODO_KEY, todos); store.set('madriguera:loot', lootCount); }
+
+        function findTask(id, list = todos, parent = null) {
+            for (const t of list) {
+                if (t.id === id) return { task: t, list, parent };
+                const found = findTask(id, t.steps, t);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        const spiciness = () => Number($('global-spiciness').value);
+        $('global-spiciness').addEventListener('input', (e) => {
+            $('spiciness-value').textContent = e.target.value;
+            e.target.setAttribute('aria-valuetext', `nivel ${e.target.value} de 5`);
+        });
+
+        /** Sin IA: plantilla genérica de arranque. Con IA: pasos a medida. */
+        function localSplit(text, level) {
+            const base = [
+                `Prepara el terreno para «${text}»: deja a mano lo que necesitas`,
+                'Pon un temporizador de 5 minutos',
+                `Haz la acción más pequeña posible de «${text}»`,
+                'Sigue solo hasta que suene el temporizador',
+                'Mira lo que llevas y decide el siguiente trocito',
+                'Recoge lo que hayas sacado',
+                'Bebe agua y estira la espalda',
+                'Celébralo como un goblin con botín',
+            ];
+            const count = [3, 4, 5, 6, 8][level - 1] ?? 5;
+            return base.slice(0, count);
+        }
+
+        async function splitTask(task) {
+            const level = spiciness();
+            let steps;
+            if (hasAI()) {
+                const parentChain = [];
+                let cur = findTask(task.id);
+                while (cur?.parent) { parentChain.unshift(cur.parent.text); cur = findTask(cur.parent.id); }
+                const context = parentChain.length ? `\nContexto (tarea madre): ${parentChain.join(' > ')}` : '';
+                const sizes = { 1: '2-3 pasos grandes', 2: '3-4 pasos', 3: '4-6 pasos', 4: '6-8 pasos pequeños', 5: '8-12 pasos diminutos y muy concretos' };
+                const data = await askJSON(
+                    `Divide esta tarea en ${sizes[level]}. Cada paso debe ser una acción física concreta que empiece por un verbo, ` +
+                    `de menos de 15 palabras, en orden. No añadas explicaciones.\nTarea: ${task.text}${context}`,
+                    obj({ steps: strArray }),
+                );
+                steps = data.steps.filter((s) => typeof s === 'string' && s.trim()).slice(0, 15);
+            } else {
+                steps = localSplit(task.text, level);
+                toast('Desmenuzado con trucos básicos. Con la piedra mágica queda a medida.', 'warn');
+            }
+            if (!steps.length) throw new GoblinError('El goblin no encontró por dónde partirla.');
+            task.steps.push(...steps.map(newTask));
+            task.open = true;
+            save();
+            renderTodos();
+        }
+
+        function addTask(andSplit) {
+            const input = $('new-todo-input');
+            const text = input.value.trim();
+            if (!text) { input.focus(); toast('Escribe primero qué quieres machacar.', 'warn'); return; }
+            const task = newTask(text);
+            todos.unshift(task);
+            input.value = '';
+            save();
+            renderTodos();
+            if (andSplit) withBusy($('btn-add-split'), () => splitTask(task));
+        }
+        $('btn-add').addEventListener('click', () => addTask(false));
+        $('btn-add-split').addEventListener('click', () => addTask(true));
+        onEnter($('new-todo-input'), () => addTask(false));
+
+        $('btn-clear-done').addEventListener('click', () => {
+            const prune = (list) => list.filter((t) => !t.done).map((t) => ({ ...t, steps: prune(t.steps) }));
+            todos = prune(todos);
+            save();
+            renderTodos();
+            toast('Completadas barridas fuera de la cueva.');
+        });
+
+        function setDone(task, done) {
+            task.done = done;
+            for (const s of task.steps) setDone(s, done);
+        }
+
+        $('todo-list').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-action]');
+            if (!btn) return;
+            const found = findTask(btn.closest('[data-id]').dataset.id);
+            if (!found) return;
+            const { task, list, parent } = found;
+            switch (btn.dataset.action) {
+                case 'toggle': {
+                    const nowDone = !task.done;
+                    setDone(task, nowDone);
+                    if (nowDone) { lootCount += 1; toast(['¡Botín conseguido!', '¡Ja! Otra moneda al saco.', 'El goblin baila de alegría.'][lootCount % 3]); }
+                    // Si todos los pasos hermanos están hechos, la tarea madre también.
+                    if (parent && parent.steps.every((s) => s.done) && !parent.done) { parent.done = true; lootCount += 1; toast('¡Tarea entera conquistada!'); }
+                    if (parent && !nowDone) parent.done = false;
+                    break;
+                }
+                case 'split':
+                    withBusy(btn, () => splitTask(task));
+                    return;
+                case 'expand':
+                    task.open = !task.open;
+                    break;
+                case 'delete':
+                    list.splice(list.indexOf(task), 1);
+                    break;
+            }
+            save();
+            renderTodos();
+        });
+
+        function renderTask(task, depth) {
+            const li = el('li', depth === 0
+                ? 'fade-in bg-bgsurface border border-bordersubtle rounded-2xl p-3.5 sm:p-4 shadow-lg'
+                : 'pt-2');
+            li.dataset.id = task.id;
+
+            const row = el('div', 'flex items-start gap-3');
+            const check = el('button', `shrink-0 mt-0.5 w-6 h-6 rounded-lg border flex items-center justify-center transition ${task.done ? 'bg-lime-500 border-lime-500 text-bgbase' : 'border-gray-500 hover:border-lime-400 text-transparent'}`);
+            check.type = 'button';
+            check.dataset.action = 'toggle';
+            check.setAttribute('aria-label', task.done ? `Marcar como pendiente: ${task.text}` : `Completar: ${task.text}`);
+            check.setAttribute('aria-pressed', String(task.done));
+            check.appendChild(icon('fa-solid fa-check text-xs'));
+
+            const text = el('span', `flex-1 text-sm leading-relaxed select-text ${task.done ? 'line-through text-gray-500' : depth === 0 ? 'text-white font-medium' : 'text-gray-200'}`, task.text);
+
+            const actions = el('div', 'flex items-center gap-1 shrink-0');
+            const mkBtn = (action, iconCls, label, extra = '') => {
+                const b = el('button', `w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-white hover:bg-bgelevated transition text-xs ${extra}`);
+                b.type = 'button';
+                b.dataset.action = action;
+                b.setAttribute('aria-label', label);
+                b.title = label;
+                b.appendChild(icon(iconCls));
+                return b;
+            };
+            if (!task.done) actions.appendChild(mkBtn('split', 'fa-solid fa-hammer', `Machacar en trocitos: ${task.text}`, 'hover:!text-lime-400'));
+            if (task.steps.length) {
+                const done = task.steps.filter((s) => s.done).length;
+                const exp = mkBtn('expand', task.open ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down', task.open ? 'Ocultar pasos' : `Mostrar pasos (${done}/${task.steps.length})`);
+                exp.setAttribute('aria-expanded', String(task.open));
+                actions.appendChild(exp);
+            }
+            actions.appendChild(mkBtn('delete', 'fa-regular fa-trash-can', `Tirar al pozo: ${task.text}`, 'hover:!text-red-400'));
+
+            row.append(check, text, actions);
+            li.appendChild(row);
+
+            if (task.steps.length) {
+                const done = task.steps.filter((s) => s.done).length;
+                const bar = el('div', 'mt-2 ml-9 h-1 rounded-full bg-bgbase overflow-hidden');
+                bar.setAttribute('role', 'progressbar');
+                bar.setAttribute('aria-label', `Progreso de ${task.text}`);
+                bar.setAttribute('aria-valuemin', '0');
+                bar.setAttribute('aria-valuemax', String(task.steps.length));
+                bar.setAttribute('aria-valuenow', String(done));
+                const fill = el('div', 'h-full bg-lime-500 transition-all');
+                fill.style.width = `${(done / task.steps.length) * 100}%`;
+                bar.appendChild(fill);
+                li.appendChild(bar);
+            }
+            if (task.steps.length && task.open) {
+                const ul = el('ul', 'ml-4 sm:ml-9 border-l border-bordersubtle pl-3');
+                for (const s of task.steps) ul.appendChild(renderTask(s, depth + 1));
+                li.appendChild(ul);
+            }
+            return li;
+        }
+
+        function renderTodos() {
+            const list = $('todo-list');
+            list.replaceChildren(...todos.map((t) => renderTask(t, 0)));
+            $('active-tasks-count').textContent = String(todos.filter((t) => !t.done).length);
+            $('todo-empty').classList.toggle('hidden', todos.length > 0);
+            $('loot-count').textContent = String(lootCount);
+        }
+        renderTodos();
+
+        // ---------------------------------------------------------------
+        // 2. El Escriba
+        // ---------------------------------------------------------------
+        async function runScribe() {
+            const text = $('scribe-input').value.trim();
+            if (!text) { toast('El escriba necesita algo que copiar.', 'warn'); return; }
+            const tone = $('scribe-tone').value;
+            const data = await askJSON(
+                `Reescribe este texto con este tono: «${tone}». Mantén el significado y la información; no inventes datos. ` +
+                `Devuelve solo el texto reescrito (sin humor goblin, el texto es para enviar a otra persona).\n\nTexto:\n${text}`,
+                obj({ rewritten: { type: 'string' } }),
+            );
+            $('scribe-output').textContent = data.rewritten;
+            $('scribe-output-box').classList.remove('hidden');
+        }
+        $('btn-scribe').addEventListener('click', (e) => withBusy(e.currentTarget, runScribe));
+
+        // ---------------------------------------------------------------
+        // 3. El Olfateador
+        // ---------------------------------------------------------------
+        async function runSniffer() {
+            const text = $('sniffer-input').value.trim();
+            if (!text) { toast('No hay nada que olfatear.', 'warn'); return; }
+            const data = await askJSON(
+                'Analiza el tono emocional de este mensaje para alguien a quien le cuesta leer el subtexto. ' +
+                'Sé prudente: si el tono es ambiguo, dilo. tone: 2-4 palabras. subtext: qué podría querer decir realmente (2-3 frases). ' +
+                `advice: cómo responder (2-3 frases).\n\nMensaje:\n${text}`,
+                obj({ tone: { type: 'string' }, subtext: { type: 'string' }, advice: { type: 'string' } }),
+            );
+            $('sniffer-tone').textContent = data.tone;
+            $('sniffer-subtext').textContent = data.subtext;
+            $('sniffer-advice').textContent = data.advice;
+            $('sniffer-output-box').classList.remove('hidden');
+        }
+        $('btn-sniffer').addEventListener('click', (e) => withBusy(e.currentTarget, runSniffer));
+
+        // ---------------------------------------------------------------
+        // 4. Reloj de Arena
+        // ---------------------------------------------------------------
+        const fmtMin = (m) => {
+            const r = Math.max(1, Math.round(m));
+            return r < 60 ? `${r} min` : `${Math.floor(r / 60)} h${r % 60 ? ` ${r % 60} min` : ''}`;
+        };
+        async function runHourglass() {
+            const activity = $('hourglass-input').value.trim();
+            const guess = Number($('hourglass-guess').value);
+            if (!activity) { toast('¿Qué quieres medir?', 'warn'); return; }
+            let parts, note;
+            if (hasAI()) {
+                const data = await askJSON(
+                    `Estima de forma realista cuánto tarda esta actividad para una persona con TDAH, incluyendo arranque, ` +
+                    `preparación, la tarea, transiciones/imprevistos y recoger. ${guess > 0 ? `La persona cree que tarda ${guess} minutos.` : ''} ` +
+                    `Devuelve 3-5 partes con minutos enteros y una nota breve con un consejo.\nActividad: ${activity}`,
+                    obj({ parts: { type: 'array', items: obj({ label: { type: 'string' }, minutes: { type: 'integer' } }) }, note: { type: 'string' } }),
+                );
+                parts = data.parts; note = data.note;
+            } else {
+                if (!(guess > 0)) { toast('Sin piedra mágica, dime cuánto crees que tardas (en minutos).', 'warn'); $('hourglass-guess').focus(); return; }
+                // Regla goblin: tu cálculo ×1.5 (falacia de planificación) + arranque y transiciones.
+                parts = [
+                    { label: 'Arrancar (vencer la pereza)', minutes: Math.max(3, guess * 0.15) },
+                    { label: 'Preparar lo necesario', minutes: Math.max(2, guess * 0.15) },
+                    { label: 'La tarea en sí', minutes: guess * 1.5 },
+                    { label: 'Imprevistos y recoger', minutes: Math.max(3, guess * 0.2) },
+                ];
+                note = 'Cálculo con la regla goblin: tu estimación ×1,5 más arranque y transiciones. Con la piedra mágica se adapta a la actividad.';
+            }
+            const total = parts.reduce((s, p) => s + Number(p.minutes || 0), 0);
+            $('hourglass-total').textContent = `≈ ${fmtMin(total)}`;
+            $('hourglass-breakdown').replaceChildren(...parts.map((p) => {
+                const li = el('li', 'bg-bgbase border border-bordersubtle rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-sm');
+                li.append(el('span', 'text-gray-300', p.label), el('span', 'font-semibold text-yellow-400 whitespace-nowrap', fmtMin(p.minutes)));
+                return li;
+            }));
+            $('hourglass-note').textContent = note;
+            $('hourglass-output-box').classList.remove('hidden');
+        }
+        $('btn-hourglass').addEventListener('click', (e) => withBusy(e.currentTarget, runHourglass));
+        onEnter($('hourglass-input'), () => $('btn-hourglass').click());
+        onEnter($('hourglass-guess'), () => $('btn-hourglass').click());
+
+        // ---------------------------------------------------------------
+        // 5. El Saco de Botín
+        // ---------------------------------------------------------------
+        let lastLoot = [];
+        function localLoot(text) {
+            return text
+                .split(/\n|[.;!?]+|,\s*|\s+(?:y también|también|además|y luego|luego|ah y|y)\s+/i)
+                .map((s) => s.replace(/^(tengo que|hay que|debo|necesito|no sé,?)\s*/i, '').trim())
+                .filter((s) => s.length > 2)
+                .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+        }
+        async function runLoot() {
+            const text = $('loot-input').value.trim();
+            if (!text) { toast('El saco está vacío.', 'warn'); return; }
+            let groups;
+            if (hasAI()) {
+                const data = await askJSON(
+                    'Convierte esta descarga mental en tareas claras y accionables (empiezan por verbo). Agrúpalas en 1-5 categorías ' +
+                    `con nombre corto. Ignora lo que no sea una tarea.\n\nTexto:\n${text}`,
+                    obj({ groups: { type: 'array', items: obj({ name: { type: 'string' }, tasks: strArray }) } }),
+                );
+                groups = data.groups;
+            } else {
+                groups = [{ name: 'Botín', tasks: localLoot(text) }];
+                toast('Rebuscado con trucos básicos.', 'warn');
+            }
+            lastLoot = groups.flatMap((g) => g.tasks);
+            if (!lastLoot.length) { toast('No encontré tareas en el saco.', 'warn'); return; }
+            $('loot-output').replaceChildren(...groups.filter((g) => g.tasks.length).map((g) => {
+                const box = el('div', 'bg-bgbase border border-bordersubtle rounded-xl p-4');
+                box.appendChild(el('h4', 'text-xs font-semibold uppercase tracking-wider text-violet-300 mb-2', g.name));
+                const ul = el('ul', 'space-y-1.5 text-sm text-gray-200 select-text');
+                for (const t of g.tasks) {
+                    const li = el('li', 'flex gap-2');
+                    li.append(icon('fa-solid fa-coins text-amber-400/70 text-xs mt-1'), el('span', '', t));
+                    ul.appendChild(li);
+                }
+                box.appendChild(ul);
+                return box;
+            }));
+            $('loot-output-box').classList.remove('hidden');
+        }
+        $('btn-loot').addEventListener('click', (e) => withBusy(e.currentTarget, runLoot));
+        $('btn-loot-send').addEventListener('click', () => {
+            if (!lastLoot.length) return;
+            todos.unshift(...lastLoot.map(newTask));
+            save();
+            renderTodos();
+            toast(`${lastLoot.length} tareas enviadas al Desmenuzador.`);
+            lastLoot = [];
+            $('loot-output-box').classList.add('hidden');
+            switchTab('shredder', { focus: true });
+        });
+
+        // ---------------------------------------------------------------
+        // 6. El Caldero
+        // ---------------------------------------------------------------
+        async function runCauldron() {
+            const ingredients = $('cauldron-input').value.trim();
+            if (!ingredients) { toast('El caldero está vacío: dime qué tienes.', 'warn'); return; }
+            const energy = $('cauldron-energy').value;
+            const data = await askJSON(
+                `Propón una receta sencilla usando sobre todo estos ingredientes: ${ingredients}. La persona tiene ${energy}. ` +
+                'Puedes asumir básicos (sal, aceite, agua). Pasos numerados, cortos y concretos.',
+                obj({ name: { type: 'string' }, minutes: { type: 'integer' }, steps: strArray, tip: { type: 'string' } }),
+            );
+            $('cauldron-output').textContent =
+                `${data.name} (≈ ${fmtMin(data.minutes)})\n\n` +
+                data.steps.map((s, i) => `${i + 1}. ${s}`).join('\n') +
+                (data.tip ? `\n\nTruco goblin: ${data.tip}` : '');
+            $('cauldron-output-box').classList.remove('hidden');
+        }
+        $('btn-cauldron').addEventListener('click', (e) => withBusy(e.currentTarget, runCauldron));
+        onEnter($('cauldron-input'), () => $('btn-cauldron').click());
+    </script>
+</body>
+</html>
